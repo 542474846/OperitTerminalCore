@@ -93,14 +93,23 @@ class SSHFileSystemProvider(
             Log.d(TAG, "Remote home directory: $home")
             home
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to get remote home directory, using /root as fallback", e)
-            "/root"
+            Log.e(TAG, "Failed to resolve remote home directory", e)
+            throw IllegalStateException("Failed to resolve remote home directory", e)
         }
     }
     
     /**
      * 展开路径中的 ~ 符号
      */
+    suspend fun resolveCanonicalPath(path: String): String = withContext(Dispatchers.IO) {
+        val expandedPath = expandPath(path)
+        sftpOperationLock.withLock {
+            getSftpChannel().realpath(expandedPath)
+        }
+    }
+
+    suspend fun resolveCanonicalHomePath(): String = resolveCanonicalPath("~")
+
     private suspend fun expandPath(path: String): String {
         return when {
             path.startsWith("~/") -> {
